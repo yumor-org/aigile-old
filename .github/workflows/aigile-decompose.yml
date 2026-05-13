@@ -1,0 +1,64 @@
+name: aigile - Decompose Story
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Story Issue number to decompose into Task Issues'
+        required: true
+        type: string
+
+concurrency:
+  group: aigile-decompose-${{ inputs.issue_number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  models: read
+
+jobs:
+  decompose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.AIGILE_GITHUB_APP_ID }}
+          private-key: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies and build
+        run: npm ci && npm run build
+
+      - name: Setup pinned gh CLI
+        uses: ./.github/actions/aigile-setup-gh
+        with:
+          gh-token: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+
+      - name: Run aigile decompose
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+          AIGILE_GITHUB_APP_PRIVATE_KEY: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          ISSUE="${{ inputs.issue_number }}"
+          if ! echo "$ISSUE" | grep -qE '^[0-9]+$'; then
+            echo "Error: issue_number must be a positive integer" >&2
+            exit 1
+          fi
+          node dist/src/main.js decompose "$ISSUE"

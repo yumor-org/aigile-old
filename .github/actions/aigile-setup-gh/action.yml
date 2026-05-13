@@ -1,0 +1,119 @@
+name: aigile-setup-gh
+description: Aigile composite action to install pinned gh CLI and prepare gh copilot for CI use
+inputs:
+  gh-version:
+    description: Pinned gh CLI version
+    required: false
+    default: 2.91.0
+  gh-token:
+    description: GitHub token for gh copilot verification
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install pinned gh CLI
+      shell: bash
+      run: |
+        set -euo pipefail
+        ARCH="$(uname -m)"
+        case "$ARCH" in
+          x86_64) GH_ARCH="amd64" ;;
+          aarch64|arm64) GH_ARCH="arm64" ;;
+          *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+        esac
+        GH_VERSION="${{ inputs.gh-version }}"
+        curl -fsSL -o /tmp/gh.tgz "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${GH_ARCH}.tar.gz"
+        tar -xzf /tmp/gh.tgz -C /tmp
+        sudo install -m 0755 "/tmp/gh_${GH_VERSION}_linux_${GH_ARCH}/bin/gh" /usr/local/bin/gh
+        gh --version
+
+    - name: Ensure gh copilot command is available
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.gh-token }}
+        GITHUB_TOKEN: ${{ inputs.gh-token }}
+      run: |
+        set -euo pipefail
+        if gh copilot --help >/dev/null 2>&1; then
+          echo "gh copilot command is already available"
+          exit 0
+        fi
+
+        echo "gh copilot command is unavailable in gh ${GH_VERSION:-unknown}" >&2
+        exit 1
+
+    - name: Warm up gh copilot non-interactive mode
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.gh-token }}
+        GITHUB_TOKEN: ${{ inputs.gh-token }}
+      run: |
+        set -euo pipefail
+
+        PROMPT='Reply with exactly: OK'
+        OUTPUT_FILE="$(mktemp)"
+        trap 'rm -f "$OUTPUT_FILE"' EXIT
+        MAX_ATTEMPTS=5
+        RETRY_DELAY_SECONDS=5
+        BOOTSTRAP_PATTERNS='Copilot CLI installed successfully|downloading[^[:cntrl:]]*copilot|downloaded[^[:cntrl:]]*copilot|first-run|setting up|please retry|no such file or directory'
+        NON_RETRYABLE_PATTERNS='unknown option|invalid option|unrecognized option|missing required argument|Usage:'
+
+        for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+          if gh copilot -- --version >"$OUTPUT_FILE" 2>&1; then
+            echo "gh copilot bootstrap completed (attempt ${attempt}/${MAX_ATTEMPTS})"
+            break
+          fi
+
+          if grep -Eqi "$BOOTSTRAP_PATTERNS" "$OUTPUT_FILE"; then
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "gh copilot first-run setup detected; waiting ${RETRY_DELAY_SECONDS}s before retry (${attempt}/${MAX_ATTEMPTS})"
+              sleep "$RETRY_DELAY_SECONDS"
+              continue
+            fi
+            echo "gh copilot bootstrap did not complete after ${MAX_ATTEMPTS} attempts" >&2
+            cat "$OUTPUT_FILE" >&2
+            exit 1
+          fi
+
+          echo "gh copilot bootstrap failed (attempt ${attempt}/${MAX_ATTEMPTS})" >&2
+          cat "$OUTPUT_FILE" >&2
+          exit 1
+        done
+
+        for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+          if gh copilot -- --allow-all-tools -p "$PROMPT" >"$OUTPUT_FILE" 2>&1; then
+            echo "gh copilot warm-up completed (attempt ${attempt}/${MAX_ATTEMPTS})"
+            exit 0
+          fi
+
+          if grep -Eqi "$NON_RETRYABLE_PATTERNS" "$OUTPUT_FILE"; then
+            echo "gh copilot warm-up failed with a non-retryable error (attempt ${attempt}/${MAX_ATTEMPTS})" >&2
+            cat "$OUTPUT_FILE" >&2
+            exit 1
+          fi
+
+          if grep -Eqi "$BOOTSTRAP_PATTERNS" "$OUTPUT_FILE"; then
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "gh copilot first-run setup detected; waiting ${RETRY_DELAY_SECONDS}s before retry (${attempt}/${MAX_ATTEMPTS})"
+              sleep "$RETRY_DELAY_SECONDS"
+              continue
+            fi
+            echo "gh copilot setup message persisted after ${MAX_ATTEMPTS} attempts" >&2
+            cat "$OUTPUT_FILE" >&2
+            exit 1
+          fi
+
+          if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+            echo "gh copilot warm-up failed (attempt ${attempt}/${MAX_ATTEMPTS}); retrying in ${RETRY_DELAY_SECONDS}s" >&2
+            cat "$OUTPUT_FILE" >&2
+            sleep "$RETRY_DELAY_SECONDS"
+            continue
+          fi
+
+          echo "gh copilot warm-up failed after ${MAX_ATTEMPTS} attempts; continuing because warm-up is best-effort" >&2
+          cat "$OUTPUT_FILE" >&2
+          exit 0
+        done
+
+        echo "gh copilot warm-up did not complete; continuing because warm-up is best-effort" >&2
+        exit 0

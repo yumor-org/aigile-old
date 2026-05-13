@@ -1,0 +1,58 @@
+name: aigile - Organize Specifications
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: aigile-organize-specifications
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: write
+  models: read
+
+jobs:
+  organize-specifications:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.AIGILE_GITHUB_APP_ID }}
+          private-key: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies and build
+        run: npm ci && npm run build
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Setup pinned gh CLI
+        uses: ./.github/actions/aigile-setup-gh
+        with:
+          gh-token: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+
+      - name: Run aigile organize-specifications
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+          AIGILE_GITHUB_APP_PRIVATE_KEY: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+        run: node dist/src/main.js organize-specifications

@@ -1,0 +1,77 @@
+name: aigile - Review Response
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull Request number to respond to review comments on'
+        required: true
+        type: string
+
+concurrency:
+  group: aigile-review-response-${{ inputs.pr_number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: write
+  models: read
+
+jobs:
+  review-response:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AIGILE_GITHUB_APP_ID }}
+          private-key: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Checkout aigile
+        uses: actions/checkout@v4
+        with:
+          repository: yumor-org/aigile
+          ref: main
+          path: _aigile
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Build aigile
+        working-directory: _aigile
+        run: npm ci && npm run build
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Setup pinned gh CLI
+        uses: ./.github/actions/aigile-setup-gh
+        with:
+          gh-token: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+
+      - name: Run aigile review-response
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+          AIGILE_GITHUB_APP_PRIVATE_KEY: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          PR="${{ inputs.pr_number }}"
+          if ! echo "$PR" | grep -qE '^[0-9]+$'; then
+            echo "Error: pr_number must be a positive integer" >&2
+            exit 1
+          fi
+          node _aigile/dist/src/main.js review-response "$PR"

@@ -1,0 +1,57 @@
+name: 'Story Issue'
+description: 'ユーザー要求を扱うストーリー Issue'
+labels: ['aigile:issue:type:story']
+body:
+  - type: textarea
+    id: user-story
+    attributes:
+      label: ユーザーストーリー
+      description: |
+        誰が・何を・なぜ実現したいのかを記載
+        例: 〇〇として、△△したい。なぜなら□□だからだ。
+    validations:
+      required: true
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景・目的
+      description: このストーリーが必要な背景や解決したい課題
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: 受け入れ条件（要求レベル）
+      description: |
+        ストーリー全体の完了判定基準（任意）。
+        ここに記載された内容は計画フェーズで参考情報として扱われます。
+        正式な受け入れ条件は L1（要求）ドキュメントの AC として整理されます。
+    validations:
+      required: false
+  - type: textarea
+    id: specification
+    attributes:
+      label: 要件
+      description: |
+        具体的な要件を箇条書きで記載（任意）。
+        ここに記載された内容は計画フェーズで参考情報として扱われます。
+        正式な要件は L2（要件）ドキュメントとして整理されます。
+    validations:
+      required: false
+  - type: textarea
+    id: technical-context
+    attributes:
+      label: 技術コンテキスト
+      description: |
+        検討してほしい技術的な内容を記載（任意）。
+        ここに記載された内容は計画フェーズで参考情報として扱われます。
+        正式な設計情報は L3（基本設計）ドキュメントとして整理されます。
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: 備考
+      description: 参考資料、関連 Issue、その他補足情報
+    validations:
+      required: false

@@ -1,0 +1,73 @@
+name: aigile - Task Workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Task Issue number (leave empty to auto-pick the highest-priority ready issue)'
+        required: false
+        type: string
+
+concurrency:
+  group: aigile-task-${{ inputs.issue_number || 'auto' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  models: read
+
+jobs:
+  task:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.AIGILE_GITHUB_APP_ID }}
+          private-key: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies and build
+        run: npm ci && npm run build
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Setup pinned gh CLI
+        uses: ./.github/actions/aigile-setup-gh
+        with:
+          gh-token: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+
+      - name: Run aigile task
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+          AIGILE_GITHUB_APP_PRIVATE_KEY: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          ISSUE="${{ inputs.issue_number }}"
+          if [ -n "$ISSUE" ]; then
+            if ! echo "$ISSUE" | grep -qE '^[0-9]+$'; then
+              echo "Error: issue_number must be a positive integer" >&2
+              exit 1
+            fi
+            node dist/src/main.js task "$ISSUE"
+          else
+            node dist/src/main.js task
+          fi

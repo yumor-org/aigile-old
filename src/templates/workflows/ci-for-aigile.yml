@@ -1,0 +1,17 @@
+# このワークフローは aigile のセットアッププレースホルダーです。
+# 必ず失敗するように設定されています。
+# 各プロジェクトの CI ワークフローに置き換えてください。
+name: ci-for-aigile
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Placeholder CI (intentionally fails)
+        run: |
+          echo "このワークフローはプレースホルダーです。プロジェクトの CI ワークフローに置き換えてください。"
+          exit 1

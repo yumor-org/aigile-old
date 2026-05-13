@@ -1,0 +1,77 @@
+name: aigile - Organize Requirements
+
+on:
+  workflow_dispatch:
+    inputs:
+      reviewer:
+        description: 'GitHub username to request review from (overrides productOwner in config)'
+        required: false
+        type: string
+
+concurrency:
+  group: aigile-organize-requirements
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: write
+  models: read
+
+jobs:
+  organize-requirements:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AIGILE_GITHUB_APP_ID }}
+          private-key: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Checkout aigile
+        uses: actions/checkout@v4
+        with:
+          repository: yumor-org/aigile
+          ref: main
+          path: _aigile
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Build aigile
+        working-directory: _aigile
+        run: npm ci && npm run build
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Setup pinned gh CLI
+        uses: ./.github/actions/aigile-setup-gh
+        with:
+          gh-token: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+
+      - name: Run aigile organize-requirements
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
+          AIGILE_GITHUB_APP_PRIVATE_KEY: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          REVIEWER="${{ inputs.reviewer }}"
+          if [ -n "$REVIEWER" ]; then
+            node _aigile/dist/src/main.js organize-requirements --reviewer "$REVIEWER"
+          else
+            node _aigile/dist/src/main.js organize-requirements
+          fi

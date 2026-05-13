@@ -1,0 +1,39 @@
+name: 'Task Issue'
+description: 'タスク実装用 Issue'
+labels: ['aigile:issue:type:task', 'aigile:task:status:ready']
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: タスク概要
+      description: このタスクで実現すること
+    validations:
+      required: true
+  - type: textarea
+    id: specification
+    attributes:
+      label: 要件
+      description: このタスクが対象とする L2（要件）ドキュメントの該当要件を記載
+    validations:
+      required: false
+  - type: textarea
+    id: technical-context
+    attributes:
+      label: 技術コンテキスト
+      description: このタスクに関連する L3（基本設計）ドキュメントの該当箇所・既存コード・制約を記載
+    validations:
+      required: false
+  - type: textarea
+    id: completion-criteria
+    attributes:
+      label: タスク完了条件
+      description: PR のマージ判定に使用されるタスクの完了基準
+    validations:
+      required: true
+  - type: input
+    id: parent-story
+    attributes:
+      label: 親ストーリー Issue 番号
+      description: '例: #23'
+    validations:
+      required: false

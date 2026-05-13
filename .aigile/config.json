@@ -1,0 +1,13 @@
+{
+  "baseBranch": "develop",
+  "productOwner": "SGA-yuki-date",
+  "autoMerge": {
+    "enabled": false,
+    "mergeGate": [{ "type": "ai-review" }, { "type": "workflow", "workflowName": "ci-for-aigile" }]
+  },
+  "githubApp": {
+    "appId": "3451875",
+    "installationId": "125785071",
+    "privateKeyRef": "github-secret:AIGILE_GITHUB_APP_PRIVATE_KEY"
+  }
+}
