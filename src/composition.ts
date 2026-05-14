@@ -101,6 +101,7 @@ export function createWorkflow(
 export function createSetupWorkflow(
   baseBranch?: string,
   githubApp?: GitHubAppSetupInputs,
+  anthropicApiKey?: string,
 ): SetupRepositoryUseCase {
   const logger = new ConsoleLogger();
   const gitGateway = new GitCliGateway();
@@ -120,6 +121,7 @@ export function createSetupWorkflow(
       templatesDir,
       baseBranch,
       githubApp,
+      anthropicApiKey,
     },
   );
 }

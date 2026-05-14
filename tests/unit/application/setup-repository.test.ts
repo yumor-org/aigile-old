@@ -531,6 +531,80 @@ describe('SetupRepositoryUseCase', () => {
       );
     });
 
+    it('registers ANTHROPIC_API_KEY secret when anthropicApiKey is provided', async () => {
+      const gitGateway = makeGitGateway({ hasChangesInPaths: false });
+      const secretGateway = makeSecretGateway();
+      const useCase = new SetupRepositoryUseCase(
+        gitGateway as never,
+        makeLabelGateway() as never,
+        makePrGateway() as never,
+        secretGateway as never,
+        silentLogger,
+        {
+          templatesDir: join(tmpDir, 'templates'),
+          baseBranch: 'develop',
+          anthropicApiKey: 'sk-ant-test-key',
+        },
+      );
+
+      await useCase.execute();
+
+      assert.equal(secretGateway.setRepoSecret.mock.callCount(), 1);
+      const setSecretCall = secretGateway.setRepoSecret.mock.calls[0] as unknown as {
+        arguments: [string, string];
+      };
+      assert.equal(setSecretCall.arguments[0], 'ANTHROPIC_API_KEY');
+      assert.equal(setSecretCall.arguments[1], 'sk-ant-test-key');
+    });
+
+    it('does not register ANTHROPIC_API_KEY secret when anthropicApiKey is undefined', async () => {
+      const gitGateway = makeGitGateway({ hasChangesInPaths: false });
+      const secretGateway = makeSecretGateway();
+      const useCase = new SetupRepositoryUseCase(
+        gitGateway as never,
+        makeLabelGateway() as never,
+        makePrGateway() as never,
+        secretGateway as never,
+        silentLogger,
+        { templatesDir: join(tmpDir, 'templates'), baseBranch: 'develop' },
+      );
+
+      await useCase.execute();
+
+      assert.equal(secretGateway.setRepoSecret.mock.callCount(), 0);
+    });
+
+    it('registers both GitHub App private key and ANTHROPIC_API_KEY when both are provided', async () => {
+      const gitGateway = makeGitGateway({ hasChangesInPaths: false });
+      const secretGateway = makeSecretGateway();
+      const useCase = new SetupRepositoryUseCase(
+        gitGateway as never,
+        makeLabelGateway() as never,
+        makePrGateway() as never,
+        secretGateway as never,
+        silentLogger,
+        {
+          templatesDir: join(tmpDir, 'templates'),
+          baseBranch: 'develop',
+          githubApp: {
+            appId: '12345',
+            installationId: '67890',
+            privateKeyPemContent: '-----BEGIN RSA PRIVATE KEY-----\ndummy\n-----END RSA PRIVATE KEY-----\n',
+          },
+          anthropicApiKey: 'sk-ant-test-key',
+        },
+      );
+
+      await useCase.execute();
+
+      assert.equal(secretGateway.setRepoSecret.mock.callCount(), 2);
+      const calls = secretGateway.setRepoSecret.mock.calls as unknown as Array<{
+        arguments: [string, string];
+      }>;
+      const names = calls.map((c) => c.arguments[0]).sort();
+      assert.deepEqual(names, ['ANTHROPIC_API_KEY', 'AIGILE_GITHUB_APP_PRIVATE_KEY'].sort());
+    });
+
     it('still calls setRepoSecret when config.json already exists', async () => {
       const configDir = join(tmpDir, '.aigile');
       await mkdir(configDir, { recursive: true });

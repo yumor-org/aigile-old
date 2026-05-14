@@ -63,4 +63,5 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           COPILOT_GITHUB_TOKEN: ${{ secrets.AIGILE_COPILOT_TOKEN || github.token }}
           AIGILE_GITHUB_APP_PRIVATE_KEY: ${{ secrets.AIGILE_GITHUB_APP_PRIVATE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node _aigile/dist/src/main.js organize-specifications
