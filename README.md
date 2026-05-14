@@ -103,7 +103,7 @@ Task Issue 受領 → 詳細設計 → 実装 → PR 作成 → レビュー
 | 領域                             | 技術                            |
 | -------------------------------- | ------------------------------- |
 | 言語                             | TypeScript (Node.js 24 LTS)     |
-| AI Agent                         | GitHub Copilot                  |
+| AI Agent                         | GitHub Copilot / Claude（`.aigile/config.json` の `aiVendor` で選択） |
 | バージョン管理・プロジェクト管理 | GitHub (Issue / PR / Sub-Issue) |
 | CI/CD                            | 各導入プロジェクトが独自に用意  |
 

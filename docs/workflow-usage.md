@@ -11,7 +11,7 @@
 | Node.js                  | 24+ (LTS)  | ランタイム                                      |
 | `gh` CLI                 | 最新       | GitHub 操作（要認証）                           |
 | `git`                    | 最新       | バージョン管理                                  |
-| GitHub Copilot CLI       | 最新       | AI フェーズ実行（要認証）                       |
+| GitHub Copilot CLI / Claude CLI | 最新 | AI フェーズ実行（`aiVendor` で選択／要認証）   |
 | PowerShell Core (`pwsh`) | 7+         | AI エージェントのシェル実行（Windows のみ必須） |
 
 ## セットアップ
@@ -30,9 +30,78 @@ gh auth login
 winget install Microsoft.PowerShell
 # Pathが設定されるはずなのでPC再起動後、PowerSellを起動し `pwsh --version`  →  PowerShell 7.x.x と表示されれば OK
 
-# GitHub Copilot CLI（AI フェーズに必要）
+# AI Coding Agent CLI（AI フェーズに必要。aiVendor に応じていずれかをインストール）
+# - GitHub Copilot を使う場合
 npm install -g @github/copilot
+# - Claude を使う場合
+npm install -g @anthropic-ai/claude-code
 ```
+
+### AI ベンダーの選択
+
+aigile は裏で動く AI Coding Agent として **GitHub Copilot** と **Claude** をサポートしています。`.aigile/config.json` の `aiVendor` で切り替えてください（未指定時は `copilot`）。
+
+```json
+{
+  "aiVendor": "claude"
+}
+```
+
+| 値 | 既定の実行コマンド | 備考 |
+| --- | --- | --- |
+| `copilot`（既定） | `gh copilot -- --allow-all-tools -p` | `@github/copilot` の導入が必要。ローカルは `gh auth login`、CI は `GITHUB_TOKEN` (`permissions: models: read`) で実行可 |
+| `claude` | `claude --dangerously-skip-permissions -p` | `@anthropic-ai/claude-code` の導入が必要。ローカルは `claude login`（個人サブスク）、CI は `ANTHROPIC_API_KEY` 必須 |
+
+環境変数 `AIGILE_AI_VENDOR` でも上書きできます（CI などで一時的に切り替える用途を想定）。
+
+上記既定コマンドで足りない場合は `aiCommand` で完全上書きできます（プロンプトは最後の引数として渡されます）。
+
+```json
+{
+  "aiVendor": "claude",
+  "aiCommand": "claude --dangerously-skip-permissions --model sonnet -p"
+}
+```
+
+#### CI（GitHub Actions）での認証ガイド
+
+aigile の各ワークフローは GitHub Actions 上で複数ユーザーのイベント（Issue 作成・PR コメント等）をトリガーに動作します。**個人ユーザーに紐づくサブスクリプション認証は CI での共用利用に適さない**ため、ベンダーごとに以下の経路を使用してください。
+
+| ベンダー | CI での推奨認証 | 個人サブスクリプションでの CI 共用 |
+| --- | --- | --- |
+| `copilot` | `GITHUB_TOKEN`（`permissions: models: read`）。repo / org に紐づき複数ユーザー トリガーで利用可 | — |
+| `claude` | **`ANTHROPIC_API_KEY`**（Anthropic API、組織課金） | ✗ 規約上不可。`claude login` の個人サブスクはローカル開発専用 |
+
+`claude` を CI で利用する場合、aigile は実行時に `ANTHROPIC_API_KEY` が空でない値で設定されていることを確認し、未設定なら早期にエラーで停止します（規約違反となる構成での偶発的な実行を防ぐため）。
+
+CI 環境は `GITHUB_ACTIONS=true` または `CI=true` で検知します。ローカル開発時はこのチェックは行われず、個人サブスクリプション（`claude login`）で動作します。
+
+GitHub Actions の設定例:
+
+```yaml
+jobs:
+  aigile-task:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      models: read  # copilot 利用時のみ必要
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g @anthropic-ai/claude-code  # aiVendor=claude の場合
+      - run: npx aigile task
+        env:
+          # aiVendor=claude の場合に必須（repo secret に保存）
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # aiVendor=copilot の場合は GITHUB_TOKEN を使用
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
+> **注意**: Claude Code CLI の個人サブスクリプション（Pro / Max プラン）は Anthropic の利用規約上「単一個人による利用」が前提です。複数ユーザーのイベントをトリガーに共用する CI/CD で個人ログインを使うと規約違反となるため、必ず `ANTHROPIC_API_KEY` を利用してください。最新の規約は Anthropic 公式サイトでご確認ください。
 
 ### セットアップ（GitHub App）
 

@@ -31,6 +31,42 @@ describe('WorkflowConfig', () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
+  it('defaults aiVendor to "copilot" when not configured', async () => {
+    const config = await loadConfig({ workingDir: tempDir });
+    assert.equal(config.aiVendor, 'copilot');
+    assert.equal(config.aiCommand, undefined);
+  });
+
+  it('loads aiVendor and aiCommand from .aigile/config.json', async () => {
+    await writeFile(
+      join(tempDir, '.aigile', 'config.json'),
+      JSON.stringify({ aiVendor: 'claude', aiCommand: 'claude -p' }),
+      'utf-8',
+    );
+
+    const config = await loadConfig({ workingDir: tempDir });
+
+    assert.equal(config.aiVendor, 'claude');
+    assert.equal(config.aiCommand, 'claude -p');
+  });
+
+  it('falls back to default aiVendor when config specifies an unknown vendor', async () => {
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+      await writeFile(
+        join(tempDir, '.aigile', 'config.json'),
+        JSON.stringify({ aiVendor: 'bogus' }),
+        'utf-8',
+      );
+
+      const config = await loadConfig({ workingDir: tempDir });
+      assert.equal(config.aiVendor, 'copilot');
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
   it('loads githubApp settings from .aigile/config.json', async () => {
     await writeFile(
       join(tempDir, '.aigile', 'config.json'),

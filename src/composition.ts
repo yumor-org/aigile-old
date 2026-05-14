@@ -33,7 +33,7 @@ import { GhCliPullRequestGateway } from './infrastructure/github/GhCliPullReques
 import { GhCliLabelGateway } from './infrastructure/github/GhCliLabelGateway.js';
 import { GhCliSecretGateway } from './infrastructure/github/GhCliSecretGateway.js';
 import { GitCliGateway } from './infrastructure/git/GitCliGateway.js';
-import { CliAIService } from './infrastructure/ai/CliAIService.js';
+import { createAIService } from './infrastructure/ai/AIServiceFactory.js';
 import { SimplePromptRenderer } from './infrastructure/prompt/SimplePromptRenderer.js';
 import { FrontmatterDocCollector } from './infrastructure/docs/FrontmatterDocCollector.js';
 import { TeeLogger } from './infrastructure/logger/TeeLogger.js';
@@ -50,13 +50,7 @@ export function createWorkflow(
   const issueGateway = new GhCliIssueGateway();
   const gitGateway = new GitCliGateway();
   const prGateway = new GhCliPullRequestGateway();
-  // TODO: 将来的に GitHub Copilot 以外の AI Agent にも対応を検討する
-  // gh copilot の非インタラクティブモード: -- -p でプロンプトを渡す
-  const aiService = new CliAIService(
-    'gh copilot -- --allow-all-tools -p',
-    config.aiTimeout,
-    logger,
-  );
+  const aiService = createAIService(config, logger);
   // プロンプトテンプレートはビルド時に dist/src/prompts/ にコピーされる
   const srcDir = dirname(fileURLToPath(import.meta.url));
   const promptRenderer = new SimplePromptRenderer(resolve(srcDir, 'prompts'));
@@ -134,11 +128,7 @@ export function createDecomposeWorkflow(config: WorkflowConfig): DecomposeStoryO
   const logger = new ConsoleLogger();
   const issueGateway = new GhCliIssueGateway();
   const gitGateway = new GitCliGateway();
-  const aiService = new CliAIService(
-    'gh copilot -- --allow-all-tools -p',
-    config.aiTimeout,
-    logger,
-  );
+  const aiService = createAIService(config, logger);
   const srcDir = dirname(fileURLToPath(import.meta.url));
   const promptRenderer = new SimplePromptRenderer(resolve(srcDir, 'prompts'));
   const docCollector = new FrontmatterDocCollector(config.workingDir);
@@ -161,11 +151,7 @@ export function createOrganizeRequirementsWorkflow(
   const issueGateway = new GhCliIssueGateway();
   const gitGateway = new GitCliGateway();
   const prGateway = new GhCliPullRequestGateway();
-  const aiService = new CliAIService(
-    'gh copilot -- --allow-all-tools -p',
-    config.aiTimeout,
-    logger,
-  );
+  const aiService = createAIService(config, logger);
   const srcDir = dirname(fileURLToPath(import.meta.url));
   const promptRenderer = new SimplePromptRenderer(resolve(srcDir, 'prompts'));
 
@@ -192,11 +178,7 @@ export function createOrganizeSpecificationsWorkflow(
   const logger = new ConsoleLogger();
   const gitGateway = new GitCliGateway();
   const prGateway = new GhCliPullRequestGateway();
-  const aiService = new CliAIService(
-    'gh copilot -- --allow-all-tools -p',
-    config.aiTimeout,
-    logger,
-  );
+  const aiService = createAIService(config, logger);
   const srcDir = dirname(fileURLToPath(import.meta.url));
   const promptRenderer = new SimplePromptRenderer(resolve(srcDir, 'prompts'));
 
@@ -219,11 +201,7 @@ export function createReviewResponseWorkflow(config: WorkflowConfig): ReviewResp
   const logger = new ConsoleLogger();
   const gitGateway = new GitCliGateway();
   const prGateway = new GhCliPullRequestGateway();
-  const aiService = new CliAIService(
-    'gh copilot -- --allow-all-tools -p',
-    config.aiTimeout,
-    logger,
-  );
+  const aiService = createAIService(config, logger);
   const srcDir = dirname(fileURLToPath(import.meta.url));
   const promptRenderer = new SimplePromptRenderer(resolve(srcDir, 'prompts'));
 
@@ -250,11 +228,7 @@ export function createConsiderArchitectureWorkflow(
   const logger = new ConsoleLogger();
   const gitGateway = new GitCliGateway();
   const prGateway = new GhCliPullRequestGateway();
-  const aiService = new CliAIService(
-    'gh copilot -- --allow-all-tools -p',
-    config.aiTimeout,
-    logger,
-  );
+  const aiService = createAIService(config, logger);
   const srcDir = dirname(fileURLToPath(import.meta.url));
   const promptRenderer = new SimplePromptRenderer(resolve(srcDir, 'prompts'));
 
