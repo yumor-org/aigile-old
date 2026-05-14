@@ -24,6 +24,10 @@ export interface SecretReference {
   name: string;
 }
 
+export const AI_VENDORS = ['copilot', 'claude'] as const;
+export type AiVendor = (typeof AI_VENDORS)[number];
+export const DEFAULT_AI_VENDOR: AiVendor = 'copilot';
+
 export interface WorkflowConfig {
   aiTimeout: number;
   baseBranch: string;
@@ -43,12 +47,18 @@ export interface WorkflowConfig {
   botAccount?: string;
   /** GitHub App settings for GitHub write workflows. Secrets are referenced, not stored inline. */
   githubApp?: GitHubAppConfig;
+  /** AI Coding Agent vendor to invoke. Defaults to GitHub Copilot. */
+  aiVendor: AiVendor;
+  /** Optional CLI command override (advanced). When set, takes precedence over aiVendor's default command. */
+  aiCommand?: string;
 }
 
 interface WorkflowFileConfig {
   baseBranch?: string;
   branchPrefix?: string;
   aiTimeout?: number;
+  aiVendor?: string;
+  aiCommand?: string;
   testCommand?: string;
   lintCommand?: string;
   productOwner?: string;
@@ -91,7 +101,19 @@ export function createDefaultConfig(overrides: Partial<WorkflowConfig> = {}): Wo
     productOwner: overrides.productOwner,
     botAccount: overrides.botAccount ?? process.env['GITHUB_ACTOR'],
     githubApp: overrides.githubApp,
+    aiVendor:
+      overrides.aiVendor ??
+      (resolveAiVendor(process.env['AIGILE_AI_VENDOR']) ?? DEFAULT_AI_VENDOR),
+    aiCommand: overrides.aiCommand ?? process.env['AIGILE_AI_COMMAND'],
   };
+}
+
+function resolveAiVendor(value: string | undefined): AiVendor | undefined {
+  if (value === undefined) return undefined;
+  const normalized = value.trim().toLowerCase();
+  return (AI_VENDORS as readonly string[]).includes(normalized)
+    ? (normalized as AiVendor)
+    : undefined;
 }
 
 async function readTextIfExists(path: string): Promise<string | undefined> {
@@ -119,6 +141,17 @@ async function readFileConfig(workingDir: string): Promise<Partial<WorkflowConfi
     if (parsed.baseBranch !== undefined) partial.baseBranch = parsed.baseBranch;
     if (parsed.branchPrefix !== undefined) partial.branchPrefix = parsed.branchPrefix;
     if (parsed.aiTimeout !== undefined) partial.aiTimeout = parsed.aiTimeout;
+    if (parsed.aiVendor !== undefined) {
+      const vendor = resolveAiVendor(parsed.aiVendor);
+      if (vendor === undefined) {
+        console.warn(
+          `Warning: Unknown aiVendor "${parsed.aiVendor}" in ${configPath}. Supported: ${AI_VENDORS.join(', ')}. Falling back to default.`,
+        );
+      } else {
+        partial.aiVendor = vendor;
+      }
+    }
+    if (parsed.aiCommand !== undefined) partial.aiCommand = parsed.aiCommand;
     if (parsed.testCommand !== undefined) partial.testCommand = parsed.testCommand;
     if (parsed.lintCommand !== undefined) partial.lintCommand = parsed.lintCommand;
     if (parsed.labels !== undefined) {

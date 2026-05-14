@@ -11,7 +11,7 @@
 | Node.js                  | 24+ (LTS)  | ランタイム                                      |
 | `gh` CLI                 | 最新       | GitHub 操作（要認証）                           |
 | `git`                    | 最新       | バージョン管理                                  |
-| GitHub Copilot CLI       | 最新       | AI フェーズ実行（要認証）                       |
+| GitHub Copilot CLI / Claude CLI | 最新 | AI フェーズ実行（`aiVendor` で選択／要認証）   |
 | PowerShell Core (`pwsh`) | 7+         | AI エージェントのシェル実行（Windows のみ必須） |
 
 ## セットアップ
@@ -30,8 +30,37 @@ gh auth login
 winget install Microsoft.PowerShell
 # Pathが設定されるはずなのでPC再起動後、PowerSellを起動し `pwsh --version`  →  PowerShell 7.x.x と表示されれば OK
 
-# GitHub Copilot CLI（AI フェーズに必要）
+# AI Coding Agent CLI（AI フェーズに必要。aiVendor に応じていずれかをインストール）
+# - GitHub Copilot を使う場合
 npm install -g @github/copilot
+# - Claude を使う場合
+npm install -g @anthropic-ai/claude-code
+```
+
+### AI ベンダーの選択
+
+aigile は裏で動く AI Coding Agent として **GitHub Copilot** と **Claude** をサポートしています。`.aigile/config.json` の `aiVendor` で切り替えてください（未指定時は `copilot`）。
+
+```json
+{
+  "aiVendor": "claude"
+}
+```
+
+| 値 | 既定の実行コマンド | 備考 |
+| --- | --- | --- |
+| `copilot`（既定） | `gh copilot -- --allow-all-tools -p` | `@github/copilot` の導入と `gh auth login` が必要 |
+| `claude` | `claude --dangerously-skip-permissions -p` | `@anthropic-ai/claude-code` の導入と `claude` CLI のログインが必要 |
+
+環境変数 `AIGILE_AI_VENDOR` でも上書きできます（CI などで一時的に切り替える用途を想定）。
+
+上記既定コマンドで足りない場合は `aiCommand` で完全上書きできます（プロンプトは最後の引数として渡されます）。
+
+```json
+{
+  "aiVendor": "claude",
+  "aiCommand": "claude --dangerously-skip-permissions --model sonnet -p"
+}
 ```
 
 ### セットアップ（GitHub App）
