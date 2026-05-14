@@ -96,24 +96,6 @@ describe('assertVendorAuthForCi', () => {
     );
   });
 
-  it('accepts Claude in CI when CLAUDE_CODE_USE_BEDROCK is enabled', () => {
-    assert.doesNotThrow(() =>
-      assertVendorAuthForCi(
-        { aiVendor: 'claude' },
-        { GITHUB_ACTIONS: 'true', CLAUDE_CODE_USE_BEDROCK: '1' },
-      ),
-    );
-  });
-
-  it('accepts Claude in CI when CLAUDE_CODE_USE_VERTEX is enabled', () => {
-    assert.doesNotThrow(() =>
-      assertVendorAuthForCi(
-        { aiVendor: 'claude' },
-        { GITHUB_ACTIONS: 'true', CLAUDE_CODE_USE_VERTEX: 'true' },
-      ),
-    );
-  });
-
   it('rejects an empty ANTHROPIC_API_KEY in CI', () => {
     assert.throws(
       () =>

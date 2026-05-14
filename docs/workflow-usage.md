@@ -70,13 +70,9 @@ aigile の各ワークフローは GitHub Actions 上で複数ユーザーのイ
 | ベンダー | CI での推奨認証 | 個人サブスクリプションでの CI 共用 |
 | --- | --- | --- |
 | `copilot` | `GITHUB_TOKEN`（`permissions: models: read`）。repo / org に紐づき複数ユーザー トリガーで利用可 | — |
-| `claude` | **`ANTHROPIC_API_KEY`**（Anthropic API、組織課金） / Bedrock (`CLAUDE_CODE_USE_BEDROCK=1`) / Vertex (`CLAUDE_CODE_USE_VERTEX=1`) | ✗ 規約上不可。`claude login` の個人サブスクはローカル開発専用 |
+| `claude` | **`ANTHROPIC_API_KEY`**（Anthropic API、組織課金） | ✗ 規約上不可。`claude login` の個人サブスクはローカル開発専用 |
 
-`claude` を CI で利用する場合、aigile は実行時に以下のいずれかが設定されていることを確認し、未設定なら早期にエラーで停止します（規約違反となる構成での偶発的な実行を防ぐため）。
-
-- `ANTHROPIC_API_KEY` が空でない値で設定されている
-- `CLAUDE_CODE_USE_BEDROCK` が `1` または `true`
-- `CLAUDE_CODE_USE_VERTEX` が `1` または `true`
+`claude` を CI で利用する場合、aigile は実行時に `ANTHROPIC_API_KEY` が空でない値で設定されていることを確認し、未設定なら早期にエラーで停止します（規約違反となる構成での偶発的な実行を防ぐため）。
 
 CI 環境は `GITHUB_ACTIONS=true` または `CI=true` で検知します。ローカル開発時はこのチェックは行われず、個人サブスクリプション（`claude login`）で動作します。
 
@@ -105,7 +101,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-> **注意**: Claude Code CLI の個人サブスクリプション（Pro / Max プラン）は Anthropic の利用規約上「単一個人による利用」が前提です。複数ユーザーのイベントをトリガーに共用する CI/CD で個人ログインを使うと規約違反となるため、必ず API キーまたは Bedrock / Vertex を利用してください。最新の規約は Anthropic 公式サイトでご確認ください。
+> **注意**: Claude Code CLI の個人サブスクリプション（Pro / Max プラン）は Anthropic の利用規約上「単一個人による利用」が前提です。複数ユーザーのイベントをトリガーに共用する CI/CD で個人ログインを使うと規約違反となるため、必ず `ANTHROPIC_API_KEY` を利用してください。最新の規約は Anthropic 公式サイトでご確認ください。
 
 ### セットアップ（GitHub App）
 
