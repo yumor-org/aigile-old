@@ -126,12 +126,15 @@ npx aigile setup-for-github-repository \
   --base-branch <base-branch> \
   --app-id <github-app-id> \
   --installation-id <github-app-installation-id> \
-  --private-key-path <path-to-pem>
+  --private-key-path <path-to-pem> \
+  --anthropic-api-key <anthropic-api-key>
 ```
 
 `--base-branch` を省略した場合は `develop` が使用されます。
 `--app-id` / `--installation-id` / `--private-key-path` を省略した場合は対話プロンプトで入力を求められます。env 変数（`AIGILE_GITHUB_APP_ID` / `AIGILE_GITHUB_INSTALLATION_ID` / `AIGILE_GITHUB_APP_PRIVATE_KEY_PATH`）でも指定可能です。
 GitHub App を後で設定したい場合は `--skip-github-app` を指定してください。CI 等の非対話環境では `--non-interactive` を併用し、未指定の値があれば失敗させます。
+
+`--anthropic-api-key` は `aiVendor=claude` を CI で利用する場合に設定する Anthropic API キーです。値を渡すと `ANTHROPIC_API_KEY` という名前で GitHub Actions Secret に登録され、各ワークフローから利用可能になります。env 変数 `AIGILE_ANTHROPIC_API_KEY` でも指定できます。対話モードで未指定の場合は空欄入力でスキップでき、`--skip-anthropic-api-key` で明示的にスキップも可能です。非対話モード（`--non-interactive`）かつ未指定の場合はサイレントにスキップされます（GitHub App 認証情報のように失敗扱いとはなりません）。
 
 実行内容：
 
@@ -140,7 +143,8 @@ GitHub App を後で設定したい場合は `--skip-github-app` を指定して
    - `.gitignore` に `node_modules/` を追加
    - `.github/ISSUE_TEMPLATE/` と `.github/PULL_REQUEST_TEMPLATE/` にテンプレートファイルをコピー
    - `.aigile/config.json` を作成し `baseBranch` と（指定時は） `githubApp` ブロックを設定
-3. **GitHub App Private Key の登録**（`--skip-github-app` を指定しない場合）— 指定された PEM ファイルの内容を `AIGILE_GITHUB_APP_PRIVATE_KEY` という名前で **リポジトリの GitHub Actions Secret** に登録（`gh secret set` 経由）。値は一時ファイル（`mkdtemp` 配下）に書き出してから渡し、実行後に削除されます。
+3. **GitHub App Private Key の登録**（`--skip-github-app` を指定しない場合）— 指定された PEM ファイルの内容を `AIGILE_GITHUB_APP_PRIVATE_KEY` という名前で **リポジトリの GitHub Actions Secret** に登録（`gh secret set` 経由）。値はサブプロセスの標準入力経由で渡されるため、引数やプロセスリスト・一時ファイルには残りません。
+4. **Anthropic API Key の登録**（`--anthropic-api-key` を指定した場合または対話入力した場合）— 受け取った API キーを `ANTHROPIC_API_KEY` という名前で **リポジトリの GitHub Actions Secret** に登録します。指定がない・スキップ指定の場合は登録しません。
 
 ### ビルド
 

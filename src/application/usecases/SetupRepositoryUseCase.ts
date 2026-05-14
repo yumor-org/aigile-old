@@ -8,6 +8,7 @@ import type { ILogger } from '../ports/ILogger.js';
 import { CommitMessage } from '../../domain/value-objects/CommitMessage.js';
 
 const APP_PRIVATE_KEY_SECRET_NAME = 'AIGILE_GITHUB_APP_PRIVATE_KEY';
+const ANTHROPIC_API_KEY_SECRET_NAME = 'ANTHROPIC_API_KEY';
 
 export interface GitHubAppSetupInputs {
   appId: string;
@@ -116,6 +117,7 @@ export class SetupRepositoryUseCase {
       templatesDir: string;
       baseBranch?: string;
       githubApp?: GitHubAppSetupInputs;
+      anthropicApiKey?: string;
     },
   ) {}
 
@@ -128,6 +130,9 @@ export class SetupRepositoryUseCase {
     if (this.config.githubApp) {
       await this.registerGitHubAppPrivateKey(this.config.githubApp);
     }
+    if (this.config.anthropicApiKey) {
+      await this.registerAnthropicApiKey(this.config.anthropicApiKey);
+    }
 
     this.logger.info('すべてのセットアップが完了しました');
   }
@@ -136,6 +141,12 @@ export class SetupRepositoryUseCase {
     this.logger.info('GitHub App Private Key を GitHub Secrets に登録します');
     await this.secretGateway.setRepoSecret(APP_PRIVATE_KEY_SECRET_NAME, app.privateKeyPemContent);
     this.logger.info(`  ✔ ${APP_PRIVATE_KEY_SECRET_NAME} を登録しました`);
+  }
+
+  private async registerAnthropicApiKey(apiKey: string): Promise<void> {
+    this.logger.info('Anthropic API Key を GitHub Secrets に登録します');
+    await this.secretGateway.setRepoSecret(ANTHROPIC_API_KEY_SECRET_NAME, apiKey);
+    this.logger.info(`  ✔ ${ANTHROPIC_API_KEY_SECRET_NAME} を登録しました`);
   }
 
   private async resolveBaseBranch(): Promise<string> {

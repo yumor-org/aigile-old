@@ -64,6 +64,8 @@ export async function runCli(argv: string[]): Promise<void> {
         'installation-id': { type: 'string' },
         'private-key-path': { type: 'string' },
         'skip-github-app': { type: 'boolean', default: false },
+        'anthropic-api-key': { type: 'string' },
+        'skip-anthropic-api-key': { type: 'boolean', default: false },
         'non-interactive': { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -73,6 +75,7 @@ export async function runCli(argv: string[]): Promise<void> {
       printUsage();
       process.exit(0);
     }
+    const nonInteractive = setupValues['non-interactive'] ?? false;
     const githubApp = setupValues['skip-github-app']
       ? undefined
       : await collectGitHubAppInputs({
@@ -82,9 +85,20 @@ export async function runCli(argv: string[]): Promise<void> {
           privateKeyPath:
             setupValues['private-key-path'] ??
             process.env['AIGILE_GITHUB_APP_PRIVATE_KEY_PATH'],
-          nonInteractive: setupValues['non-interactive'] ?? false,
+          nonInteractive,
         });
-    const setupUseCase = createSetupWorkflow(setupValues['base-branch'] ?? undefined, githubApp);
+    const anthropicApiKey = setupValues['skip-anthropic-api-key']
+      ? undefined
+      : await collectAnthropicApiKey({
+          apiKey:
+            setupValues['anthropic-api-key'] ?? process.env['AIGILE_ANTHROPIC_API_KEY'],
+          nonInteractive,
+        });
+    const setupUseCase = createSetupWorkflow(
+      setupValues['base-branch'] ?? undefined,
+      githubApp,
+      anthropicApiKey,
+    );
     await setupUseCase.execute();
     return;
   }
@@ -215,9 +229,30 @@ Options (setup-for-github-repository):
   --installation-id <id>          GitHub App Installation ID (env: AIGILE_GITHUB_INSTALLATION_ID)
   --private-key-path <path>       Path to GitHub App private key PEM (env: AIGILE_GITHUB_APP_PRIVATE_KEY_PATH)
   --skip-github-app               Skip GitHub App setup (do not write githubApp block / do not register secret)
+  --anthropic-api-key <key>       Anthropic API key to register as ANTHROPIC_API_KEY secret (env: AIGILE_ANTHROPIC_API_KEY)
+  --skip-anthropic-api-key        Skip prompting/registering ANTHROPIC_API_KEY secret
   --non-interactive               Fail instead of prompting when GitHub App values are missing
+                                  (Anthropic API key is skipped silently in this mode if not provided)
   -h, --help                      Show this help message
 `);
+}
+
+async function collectAnthropicApiKey(input: {
+  apiKey?: string;
+  nonInteractive: boolean;
+}): Promise<string | undefined> {
+  const trimmed = input.apiKey?.trim();
+  if (trimmed) return trimmed;
+  if (input.nonInteractive) return undefined;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = (
+      await rl.question('Anthropic API Key (空欄で登録をスキップ): ')
+    ).trim();
+    return answer || undefined;
+  } finally {
+    rl.close();
+  }
 }
 
 async function collectGitHubAppInputs(input: {
